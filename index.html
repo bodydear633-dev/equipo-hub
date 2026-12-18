@@ -1,2 +1,97 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Equipo</title></head><body><p>Próximamente.</p></body></html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Equipo</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f6f4f1;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#222}
+  main{width:min(380px,92vw);background:#fff;border-radius:14px;padding:28px;box-shadow:0 6px 24px rgba(0,0,0,.08)}
+  h1{font-size:20px;margin:0 0 6px}
+  p.sub{margin:0 0 18px;color:#666;font-size:14px}
+  label{display:block;font-size:13px;margin-bottom:6px;color:#444}
+  input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:8px;font-size:16px}
+  button,.btn{display:block;width:100%;margin-top:12px;padding:12px;border:0;border-radius:8px;background:#222;color:#fff;font-size:15px;text-align:center;text-decoration:none;cursor:pointer;box-sizing:border-box}
+  button:disabled{opacity:.5;cursor:default}
+  .msg{margin-top:14px;font-size:14px;min-height:20px}
+  .err{color:#b00020}
+  .note{margin-top:14px;font-size:12px;color:#777}
+</style>
+</head>
+<body>
+<main>
+  <h1>Entrar al panel</h1>
+  <p class="sub">Escribe tu usuario. Te mostramos a qué panel tienes acceso.</p>
+  <form id="f" autocomplete="off">
+    <label for="u">Usuario</label>
+    <input id="u" name="u" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <button type="submit" id="b">Continuar</button>
+  </form>
+  <div id="res" class="msg"></div>
+  <p class="note">Tu clave se escribe en el panel de cada marca, no aquí.</p>
+</main>
+
+<script>
+  // Backend de acceso (Apps Script). Solo devuelve a qué panel le toca cada usuario.
+  var BACKEND = 'https://script.google.com/macros/s/AKfycbzyTvMGvFncmtY47jCbBpYqEio5Dzgyj00xHVRzm5BrKgyiZDRHwp5S1DtVgGx6tmMA/exec';
+
+  var form = document.getElementById('f');
+  var input = document.getElementById('u');
+  var boton = document.getElementById('b');
+  var res = document.getElementById('res');
+
+  function pintar(destinos) {
+    res.innerHTML = '';
+    res.className = 'msg';
+    destinos.forEach(function (d) {
+      var a = document.createElement('a');
+      a.className = 'btn';
+      a.href = d.url;
+      a.textContent = 'Entrar a ' + (d.marca === 'AURA' ? 'AURA MARKET' : 'Italiana de Fragancias');
+      res.appendChild(a);
+    });
+  }
+
+  function consultar(usuario) {
+    return new Promise(function (ok, fail) {
+      var nombre = 'cb_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+      var s = document.createElement('script');
+      var t = setTimeout(function () { limpiar(); fail(new Error('tiempo')); }, 15000);
+      function limpiar() { clearTimeout(t); delete window[nombre]; s.remove(); }
+      window[nombre] = function (datos) { limpiar(); ok(datos); };
+      s.onerror = function () { limpiar(); fail(new Error('red')); };
+      s.src = BACKEND + '?u=' + encodeURIComponent(usuario) + '&callback=' + nombre;
+      document.body.appendChild(s);
+    });
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var usuario = input.value.trim().toLowerCase();
+    if (!usuario) return;
+    boton.disabled = true;
+    res.className = 'msg';
+    res.textContent = 'Consultando...';
+    consultar(usuario).then(function (datos) {
+      boton.disabled = false;
+      if (!datos.ok) {
+        res.className = 'msg err';
+        res.textContent = 'Sin acceso. Revisa que tu usuario esté bien escrito.';
+        return;
+      }
+      if (datos.destinos.length === 1) {
+        window.location.href = datos.destinos[0].url;
+        return;
+      }
+      res.textContent = 'Elige el panel:';
+      pintar(datos.destinos);
+    }).catch(function () {
+      boton.disabled = false;
+      res.className = 'msg err';
+      res.textContent = 'No se pudo consultar. Intenta de nuevo.';
+    });
+  });
+</script>
+</body>
+</html>
