@@ -6,52 +6,65 @@
 <meta name="robots" content="noindex">
 <title>Equipo</title>
 <style>
-  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f6f4f1;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#222}
-  main{width:min(380px,92vw);background:#fff;border-radius:14px;padding:28px;box-shadow:0 6px 24px rgba(0,0,0,.08)}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#222;background:#f6f4f1}
+  #login{min-height:100%;display:flex;align-items:center;justify-content:center}
+  #login main{width:min(380px,92vw);background:#fff;border-radius:14px;padding:28px;box-shadow:0 6px 24px rgba(0,0,0,.08)}
   h1{font-size:20px;margin:0 0 6px}
   p.sub{margin:0 0 18px;color:#666;font-size:14px}
   label{display:block;font-size:13px;margin-bottom:6px;color:#444}
-  input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:8px;font-size:16px}
-  button,.btn{display:block;width:100%;margin-top:12px;padding:12px;border:0;border-radius:8px;background:#222;color:#fff;font-size:15px;text-align:center;text-decoration:none;cursor:pointer;box-sizing:border-box}
+  input{width:100%;padding:12px;border:1px solid #ccc;border-radius:8px;font-size:16px}
+  button{display:block;width:100%;margin-top:12px;padding:12px;border:0;border-radius:8px;background:#222;color:#fff;font-size:15px;cursor:pointer}
   button:disabled{opacity:.5;cursor:default}
   .msg{margin-top:14px;font-size:14px;min-height:20px}
   .err{color:#b00020}
   .note{margin-top:14px;font-size:12px;color:#777}
+  #panel{display:none;height:100%;flex-direction:column}
+  #barra{display:flex;align-items:center;gap:4px;padding:8px 12px;background:#222;color:#fff}
+  #barra .quien{margin-right:auto;font-size:13px;opacity:.8}
+  #barra button.tab{width:auto;margin:0;padding:8px 14px;background:transparent;color:#ddd;border-radius:6px;font-size:14px}
+  #barra button.tab.on{background:#fff;color:#222}
+  #barra button.salir{width:auto;margin:0;padding:8px 12px;background:transparent;color:#bbb;font-size:12px;border:1px solid #555}
+  #marcos{flex:1;position:relative}
+  #marcos iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:none}
+  #marcos iframe.on{display:block}
 </style>
 </head>
 <body>
-<main>
-  <h1>Entrar al panel</h1>
-  <p class="sub">Escribe tu usuario. Te mostramos a qué panel tienes acceso.</p>
-  <form id="f" autocomplete="off">
-    <label for="u">Usuario</label>
-    <input id="u" name="u" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" required>
-    <button type="submit" id="b">Continuar</button>
-  </form>
-  <div id="res" class="msg"></div>
-  <p class="note">Tu clave se escribe en el panel de cada marca, no aquí.</p>
-</main>
+
+<div id="login">
+  <main>
+    <h1>Entrar al panel</h1>
+    <p class="sub">Escribe tu usuario y luego tu llave en cada panel.</p>
+    <form id="f" autocomplete="off">
+      <label for="u">Usuario</label>
+      <input id="u" name="u" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+      <button type="submit" id="b">Continuar</button>
+    </form>
+    <div id="res" class="msg"></div>
+    <p class="note">Tu llave se escribe dentro de cada panel, no aquí.</p>
+  </main>
+</div>
+
+<div id="panel">
+  <div id="barra">
+    <span class="quien" id="quien"></span>
+    <span id="tabs"></span>
+    <button type="button" class="salir" id="salir">Salir</button>
+  </div>
+  <div id="marcos"></div>
+</div>
 
 <script>
-  // Backend de acceso (Apps Script). Solo devuelve a qué panel le toca cada usuario.
+  // Backend de acceso (Apps Script). Solo dice qué pestañas ve cada usuario; no valida llaves.
   var BACKEND = 'https://script.google.com/macros/s/AKfycbzyTvMGvFncmtY47jCbBpYqEio5Dzgyj00xHVRzm5BrKgyiZDRHwp5S1DtVgGx6tmMA/exec';
 
   var form = document.getElementById('f');
   var input = document.getElementById('u');
   var boton = document.getElementById('b');
   var res = document.getElementById('res');
-
-  function pintar(destinos) {
-    res.innerHTML = '';
-    res.className = 'msg';
-    destinos.forEach(function (d) {
-      var a = document.createElement('a');
-      a.className = 'btn';
-      a.href = d.url;
-      a.textContent = 'Entrar a ' + (d.marca === 'AURA' ? 'AURA MARKET' : 'Italiana de Fragancias');
-      res.appendChild(a);
-    });
-  }
+  var tabs = document.getElementById('tabs');
+  var marcos = document.getElementById('marcos');
 
   function consultar(usuario) {
     return new Promise(function (ok, fail) {
@@ -64,6 +77,45 @@
       s.src = BACKEND + '?u=' + encodeURIComponent(usuario) + '&callback=' + nombre;
       document.body.appendChild(s);
     });
+  }
+
+  function mostrarPaneles(datos) {
+    document.getElementById('login').style.display = 'none';
+    document.getElementById('panel').style.display = 'flex';
+    document.getElementById('quien').textContent = datos.usuario;
+
+    tabs.innerHTML = '';
+    marcos.innerHTML = '';
+    var cargados = {};
+
+    function activar(id) {
+      Array.prototype.forEach.call(tabs.children, function (b) { b.classList.toggle('on', b.dataset.id === id); });
+      Array.prototype.forEach.call(marcos.children, function (f) { f.classList.toggle('on', f.dataset.id === id); });
+      if (!cargados[id]) {
+        var p = datos.pestanas.filter(function (x) { return x.id === id; })[0];
+        var f = marcos.querySelector('iframe[data-id="' + id + '"]');
+        f.src = p.url;
+        cargados[id] = true;
+      }
+    }
+
+    datos.pestanas.forEach(function (p) {
+      var f = document.createElement('iframe');
+      f.dataset.id = p.id;
+      f.title = p.label;
+      f.allow = 'clipboard-read; clipboard-write';
+      marcos.appendChild(f);
+
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tab';
+      b.dataset.id = p.id;
+      b.textContent = p.label;
+      b.addEventListener('click', function () { activar(p.id); });
+      tabs.appendChild(b);
+    });
+
+    if (datos.pestanas.length) activar(datos.pestanas[0].id);
   }
 
   form.addEventListener('submit', function (e) {
@@ -80,17 +132,16 @@
         res.textContent = 'Sin acceso. Revisa que tu usuario esté bien escrito.';
         return;
       }
-      if (datos.destinos.length === 1) {
-        window.location.href = datos.destinos[0].url;
-        return;
-      }
-      res.textContent = 'Elige el panel:';
-      pintar(datos.destinos);
+      mostrarPaneles(datos);
     }).catch(function () {
       boton.disabled = false;
       res.className = 'msg err';
       res.textContent = 'No se pudo consultar. Intenta de nuevo.';
     });
+  });
+
+  document.getElementById('salir').addEventListener('click', function () {
+    location.reload();
   });
 </script>
 </body>
